@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>NailGrid Studio</title>
+  <meta name="description" content="Cuadrícula para calcar diseños de uñas: formas de uña, zoom por celda y modo boceto." />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="color-scheme" content="light" />
+
+  <!-- iPhone: se instala desde Safari con Compartir → Agregar a pantalla de inicio -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="NailGrid" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+
+  <style>
+    :root {
+      --rose50: #fdf2f6; --rose100: #fce7ef; --rose200: #f8d0e0; --rose300: #f3aac7;
+      --rose400: #eb75a3; --rose500: #d6336c; --rose600: #c2255c;
+      --paper: #faf8f9; --ink: #1f1b1d; --ink2: #404040; --muted: #737373; --night: #141113;
+      --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
+      --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased; overscroll-behavior: none;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    }
+    body { display: flex; flex-direction: column; height: 100dvh; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+
+    /* ---------- Encabezado ---------- */
+    .top {
+      flex-shrink: 0; display: flex; align-items: center; gap: 10px;
+      padding: calc(10px + var(--safe-t)) calc(12px + var(--safe-r)) 10px calc(14px + var(--safe-l));
+      background: #fff; border-bottom: 1px solid var(--rose100);
+    }
+    .logo {
+      width: 34px; height: 34px; border-radius: 12px; flex-shrink: 0;
+      background: linear-gradient(135deg, var(--rose400), var(--rose600));
+      display: grid; place-items: center; color: #fff;
+    }
+    .brand { font-weight: 700; font-size: 18px; letter-spacing: -0.2px; flex: 1; white-space: nowrap; }
+    .brand span { color: var(--rose500); }
+    .icon-btn {
+      width: 42px; height: 42px; border: 0; background: transparent; border-radius: 12px;
+      display: grid; place-items: center; color: var(--ink2);
+    }
+    .icon-btn:active { background: var(--rose50); }
+    .icon-btn.accent { color: var(--rose500); }
+    .icon-btn:disabled { opacity: .3; pointer-events: none; }
+    svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* ---------- Aviso de instalación (iPhone) ---------- */
+    .hint {
+      flex-shrink: 0; display: flex; gap: 10px; align-items: center;
+      margin: 8px 12px 0; padding: 10px 12px; border-radius: 14px;
+      background: var(--rose50); border: 1px solid var(--rose200); font-size: 13px; line-height: 1.35;
+    }
+    .hint b { color: var(--rose600); }
+    .hint button { border: 0; background: transparent; font-size: 20px; line-height: 1; color: var(--muted); padding: 4px; }
+    .hint svg { width: 16px; height: 16px; vertical-align: -3px; }
+
+    /* ---------- Área de trabajo ---------- */
+    .work { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .stage {
+      position: relative; flex: 1; min-height: 0; overflow: hidden;
+      background-color: var(--paper);
+      background-image: radial-gradient(rgba(214, 51, 108, .16) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+    #cv { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+    .pill {
+      position: absolute; bottom: 10px; left: 10px; z-index: 2; pointer-events: none;
+      background: rgba(255, 255, 255, .95); border: 1px solid var(--rose200); border-radius: 999px;
+      padding: 4px 10px; font-size: 11px; font-weight: 600; color: var(--ink2);
+    }
+    .empty {
+      position: absolute; inset: 16px; z-index: 3; border-radius: 24px;
+      border: 2px dashed var(--rose300); background: rgba(255, 255, 255, .95);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 24px; gap: 8px;
+    }
+    .empty .badge { width: 56px; height: 56px; border-radius: 16px; background: var(--rose50); color: var(--rose500); display: grid; place-items: center; margin-bottom: 6px; }
+    .empty h2 { margin: 0; font-size: 17px; }
+    .empty p { margin: 0 0 10px; font-size: 12.5px; color: var(--muted); max-width: 300px; line-height: 1.45; }
+    .primary {
+      border: 0; border-radius: 16px; background: var(--rose500); color: #fff;
+      padding: 13px 20px; font-weight: 700; font-size: 15px; display: inline-flex; gap: 8px; align-items: center;
+      box-shadow: 0 4px 12px rgba(214, 51, 108, .3);
+    }
+    .primary:active { background: var(--rose600); transform: scale(.98); }
+    .spinner {
+      position: absolute; top: 50%; left: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px; z-index: 4;
+      border: 4px solid var(--rose100); border-top-color: var(--rose500); border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---------- Panel de controles ---------- */
+    .panel {
+      flex-shrink: 0; max-height: 46%; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      background: #fff; border-top: 1px solid var(--rose100);
+      padding: 14px calc(14px + var(--safe-r)) calc(14px + var(--safe-b)) calc(14px + var(--safe-l));
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .sec { background: var(--paper); border: 1px solid var(--rose100); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .sec-h { display: flex; align-items: center; }
+    .sec-h h3 { flex: 1; margin: 0; font-size: 11px; letter-spacing: .5px; text-transform: uppercase; }
+    .link { border: 0; background: transparent; color: var(--rose600); font-weight: 700; font-size: 11.5px; padding: 4px 6px; border-radius: 6px; }
+    .grid { display: grid; gap: 6px; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); }
+    .opt {
+      height: 40px; border-radius: 12px; border: 1px solid var(--rose100); background: #fff; color: var(--ink2);
+      font-size: 12.5px; font-weight: 600; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .opt.on { background: var(--rose500); border-color: var(--rose500); color: #fff; font-weight: 700; box-shadow: 0 2px 6px rgba(214, 51, 108, .3); }
+    .opt:disabled { opacity: .4; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .2); flex-shrink: 0; }
+    .slider-row { display: flex; font-size: 12px; color: var(--muted); }
+    .slider-row span:first-child { flex: 1; }
+    .slider-row b { color: var(--ink); }
+    input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: transparent; margin: 0; }
+    input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: var(--rose100); }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: var(--rose500); border: 3px solid #fff; box-shadow: 0 2px 6px rgba(214, 51, 108, .4); }
+    input[type=range]::-moz-range-track { height: 6px; border-radius: 999px; background: var(--rose100); }
+    input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--rose500); border: 3px solid #fff; }
+    .note { margin: 0; font-size: 11px; color: var(--muted); line-height: 1.4; }
+
+    /* Pantalla ancha (tablet / computadora): panel a la derecha */
+    @media (min-width: 760px) and (orientation: landscape) {
+      .work { flex-direction: row; }
+      .panel { max-height: none; width: 340px; border-top: 0; border-left: 1px solid var(--rose100); }
+    }
+
+    /* ---------- Pantalla completa ---------- */
+    .fsbar, .fslabel { display: none; }
+    body.fs .top, body.fs .panel, body.fs .hint, body.fs .pill { display: none !important; }
+    body.fs .stage { background: var(--night); }
+    body.fs .fsbar {
+      display: flex; position: fixed; left: 50%; transform: translateX(-50%); z-index: 10;
+      bottom: calc(16px + var(--safe-b)); gap: 4px; padding: 6px; border-radius: 999px;
+      background: rgba(23, 23, 23, .95); border: 1px solid rgba(255, 255, 255, .15);
+    }
+    .fsbar button {
+      height: 42px; min-width: 42px; padding: 0 14px; border: 0; border-radius: 999px;
+      background: rgba(255, 255, 255, .12); color: #fff; font-size: 13px; font-weight: 600;
+      display: grid; place-items: center;
+    }
+    .fsbar button.exit { background: var(--rose500); font-weight: 700; }
+    .fsbar button.locked { background: #f59e0b; color: #000; }
+    body.fs .fslabel {
+      display: block; position: fixed; top: calc(12px + var(--safe-t)); left: 50%; transform: translateX(-50%); z-index: 10;
+      background: rgba(0, 0, 0, .55); color: #fff; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 999px;
+    }
+
+    .toast {
+      position: fixed; left: 50%; bottom: calc(24px + var(--safe-b)); transform: translate(-50%, 20px); z-index: 20;
+      background: #2b2a2c; color: #fff; padding: 12px 16px; border-radius: 12px; font-size: 14px;
+      opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; max-width: 90vw;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .file-input { position: fixed; top: -9999px; left: -9999px; width: 1px; height: 1px; opacity: .01; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <input type="file" id="file" class="file-input" accept="image/*" />
+
+  <header class="top">
+    <div class="logo">
+      <svg class="i" viewBox="0 0 24 24" style="width:20px;height:20px"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+    </div>
+    <div class="brand">NailGrid <span>Studio</span></div>
+    <button class="icon-btn accent" id="btnPick" aria-label="Subir o cambiar imagen">
+      <svg class="i" viewBox="0 0 24 24"><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7"/><path d="M16 5h6M19 2v6"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+    </button>
+    <button class="icon-btn" id="btnFs" aria-label="Pantalla completa" disabled>
+      <svg class="i" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+    </button>
+    <button class="icon-btn" id="btnSave" aria-label="Guardar imagen" disabled>
+      <svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+    </button>
+  </header>
+
+  <div class="hint" id="installHint" hidden>
+    <div style="flex:1">
+      <b>Instálala en tu iPhone:</b> toca
+      <svg viewBox="0 0 24 24" fill="none" stroke="#c2255c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/></svg>
+      <b>Compartir</b> y luego <b>"Agregar a pantalla de inicio"</b>.
+    </div>
+    <button id="hintClose" aria-label="Cerrar aviso">×</button>
+  </div>
+
+  <div class="work">
+    <main class="stage" id="stage">
+      <canvas id="cv"></canvas>
+      <div class="pill" id="pill" hidden></div>
+
+      <div class="empty" id="empty">
+        <div class="badge">
+          <svg class="i" viewBox="0 0 24 24" style="width:28px;height:28px"><path d="M9.9 2.6 11 6.4a2 2 0 0 0 1.4 1.4l3.8 1.1-3.8 1.1A2 2 0 0 0 11 11.4l-1.1 3.8-1.1-3.8A2 2 0 0 0 7.4 10L3.6 8.9l3.8-1.1a2 2 0 0 0 1.4-1.4zM18 14l.6 2 2 .6-2 .6-.6 2-.6-2-2-.6 2-.6z"/></svg>
+        </div>
+        <h2>Sube tu boceto o foto</h2>
+        <p>Aparece al instante con la cuadrícula lista para calcar. Funciona sin internet una vez abierta.</p>
+        <button class="primary" id="btnPickMain">
+          <svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+          Seleccionar boceto / foto
+        </button>
+      </div>
+      <div class="spinner" id="spinner" hidden></div>
+    </main>
+
+    <aside class="panel">
+      <section class="sec">
+        <div class="sec-h"><h3>1. Forma de uña (opcional)</h3><button class="link" id="btnCenter">Centrar 100%</button></div>
+        <div class="grid" id="shapes"></div>
+        <div>
+          <div class="slider-row"><span>Zoom dibujo</span><b id="zoomVal">100%</b></div>
+          <input type="range" id="zoom" min="50" max="300" value="100" />
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-h"><h3>2. Líneas de cuadrícula</h3></div>
+        <div class="grid" id="grids"></div>
+        <div class="grid" id="colors" style="--cols:4"></div>
+        <div>
+          <div class="slider-row"><span>Grosor de línea</span><b id="lwVal">2.0</b></div>
+          <input type="range" id="lw" min="1" max="5" step="0.5" value="2" />
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-h"><h3>3. Inspeccionar celda (zoom)</h3><button class="link" id="btnAll">Ver todo</button></div>
+        <div class="grid" id="cells"></div>
+        <p class="note">Toca una celda en el lienzo para ampliarla; toca otra vez para ver todo. En la vista completa pellizca para hacer zoom y arrastra para acomodar el dibujo; con una celda ampliada el dibujo queda fijo.</p>
+      </section>
+
+      <section class="sec">
+        <div class="sec-h"><h3>4. Herramientas de calco</h3></div>
+        <div class="grid" style="--cols:2">
+          <button class="opt" id="tSketch">Modo boceto</button>
+          <button class="opt" id="tMirror">Espejo</button>
+          <button class="opt" id="tSub">Sub-guía 2×2</button>
+          <button class="opt" id="btnClear" disabled>Quitar imagen</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="fslabel" id="fsLabel"></div>
+  <div class="fsbar">
+    <button id="fsPrev" aria-label="Celda anterior">‹</button>
+    <button id="fsAll">Completa</button>
+    <button id="fsNext" aria-label="Celda siguiente">›</button>
+    <button id="fsLock" aria-label="Bloquear toque">
+      <svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><rect x="3" y="11" width="18" height="11" rx="2"/><path id="lockShackle" d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+    </button>
+    <button class="exit" id="fsExit">Salir</button>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // ================= Configuración =================
+    const W = 1000;                // ancho lógico del lienzo
+    const MAX_SIDE = 1600;         // la foto se reduce a este tamaño máximo
+    const EXPORT_W = 1080;
+    const PREFS_KEY = 'nailgrid_web_v1';
+
+    const SHAPES = { NONE: 'Completa', ALMOND: 'Almendra', COFFIN: 'Coffin', SQUARE: 'Cuadrada', STILETTO: 'Stiletto', OVAL: 'Ovalada' };
+    // "1V × 3H" = 1 línea vertical y 3 horizontales → 2 columnas × 4 filas
+    const GRIDS = { V1H3: ['1V × 3H', 2, 4], G2X2: ['2 × 2', 2, 2], G3X3: ['3 × 3', 3, 3] };
+    const COLORS = { GRAFITO: ['Grafito', '#1e293b'], ROJO: ['Rojo', '#ef4444'], CIAN: ['Cian', '#06b6d4'], BLANCO: ['Blanco', '#ffffff'] };
+    const DEFAULTS = { shape: 'NONE', grid: 'V1H3', lineColor: 'GRAFITO', lineWidth: 2, zoom: 1, panX: 0, panY: 0, sketch: false, mirror: false, subGrid: false };
+
+    const $ = (id) => document.getElementById(id);
+    const stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
+
+    let s = loadPrefs();
+    let img = null;          // canvas con la foto reducida
+    let sketchCache = null;  // versión en "modo boceto" (se calcula una vez)
+    let activeCell = null;
+    let locked = false;
+
+    // ================= Preferencias =================
+    function loadPrefs() {
+      try {
+        const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+        const out = Object.assign({}, DEFAULTS, p);
+        if (!SHAPES[out.shape]) out.shape = DEFAULTS.shape;
+        if (!GRIDS[out.grid]) out.grid = DEFAULTS.grid;
+        if (!COLORS[out.lineColor]) out.lineColor = DEFAULTS.lineColor;
+        return out;
+      } catch (e) { return Object.assign({}, DEFAULTS); }
+    }
+    let saveTimer = 0;
+    function savePrefs() {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(s)); } catch (e) {} }, 300);
+    }
+
+    // ================= Almacén de la imagen (IndexedDB) =================
+    function openDb() {
+      return new Promise((res, rej) => {
+        const r = indexedDB.open('nailgrid', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('kv');
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+    }
+    async function dbDo(mode, fn) {
+      const db = await openDb();
+      return new Promise((res, rej) => {
+        const tx = db.transaction('kv', mode);
+        const req = fn(tx.objectStore('kv'));
+        tx.oncomplete = () => res(req && req.result);
+        tx.onerror = () => rej(tx.error);
+      });
+    }
+    const dbGet = (k) => dbDo('readonly', (st) => st.get(k)).catch(() => null);
+    const dbSet = (k, v) => dbDo('readwrite', (st) => st.put(v, k)).catch(() => {});
+    const dbDel = (k) => dbDo('readwrite', (st) => st.delete(k)).catch(() => {});
+
+    // ================= Geometría =================
+    const grid = () => ({ cols: GRIDS[s.grid][1], rows: GRIDS[s.grid][2] });
+    const logicalH = () => (s.shape !== 'NONE' ? W * 16 / 9 : W * img.height / img.width);
+
+    function cellRect(i, h) {
+      const { cols, rows } = grid();
+      const cw = W / cols, ch = h / rows;
+      return { x: (i % cols) * cw, y: Math.floor(i / cols) * ch, w: cw, h: ch };
+    }
+    function viewRect() {
+      const h = logicalH();
+      return activeCell == null ? { x: 0, y: 0, w: W, h } : cellRect(activeCell, h);
+    }
+    function fit() {
+      const r = stage.getBoundingClientRect();
+      const v = viewRect(), pad = 12;
+      const sc = Math.max(0.0001, Math.min((r.width - 2 * pad) / v.w, (r.height - 2 * pad) / v.h));
+      return { r, v, sc, ox: (r.width - v.w * sc) / 2, oy: (r.height - v.h * sc) / 2 };
+    }
+    function toLogical(f, clientX, clientY) {
+      return { x: (clientX - f.r.left - f.ox) / f.sc + f.v.x, y: (clientY - f.r.top - f.oy) / f.sc + f.v.y };
+    }
+
+    function nailPath(shape, w, h) {
+      if (shape === 'NONE') return null;
+      const p = new Path2D();
+      if (shape === 'ALMOND') {
+        p.moveTo(w * .5, h * .02);
+        p.bezierCurveTo(w * .92, h * .25, w * .96, h * .72, w * .84, h * .92);
+        p.quadraticCurveTo(w * .5, h * 1.01, w * .16, h * .92);
+        p.bezierCurveTo(w * .04, h * .72, w * .08, h * .25, w * .5, h * .02);
+      } else if (shape === 'STILETTO') {
+        p.moveTo(w * .5, h * .01);
+        p.quadraticCurveTo(w * .95, h * .45, w * .86, h * .92);
+        p.quadraticCurveTo(w * .5, h * 1.01, w * .14, h * .92);
+        p.quadraticCurveTo(w * .05, h * .45, w * .5, h * .01);
+      } else if (shape === 'COFFIN') {
+        p.moveTo(w * .30, h * .02);
+        p.lineTo(w * .70, h * .02);
+        p.lineTo(w * .90, h * .88);
+        p.quadraticCurveTo(w * .5, h * 1.01, w * .10, h * .88);
+      } else if (shape === 'SQUARE') {
+        const r = w * .08;
+        p.moveTo(w * .12 + r, h * .02);
+        p.lineTo(w * .88 - r, h * .02);
+        p.quadraticCurveTo(w * .88, h * .02, w * .88, h * .02 + r);
+        p.lineTo(w * .88, h * .88);
+        p.quadraticCurveTo(w * .5, h * 1.01, w * .12, h * .88);
+        p.lineTo(w * .12, h * .02 + r);
+        p.quadraticCurveTo(w * .12, h * .02, w * .12 + r, h * .02);
+      } else if (shape === 'OVAL') {
+        p.moveTo(w * .5, h * .02);
+        p.bezierCurveTo(w * .94, h * .06, w * .94, h * .85, w * .82, h * .93);
+        p.quadraticCurveTo(w * .5, h * 1.01, w * .18, h * .93);
+        p.bezierCurveTo(w * .06, h * .85, w * .06, h * .06, w * .5, h * .02);
+      }
+      p.closePath();
+      return p;
+    }
+
+    // Modo boceto: gris + contraste 215 % + brillo 108 %. Se calcula con píxeles porque
+    // Safari en iPhone no soporta ctx.filter.
+    function sketchSource() {
+      if (sketchCache) return sketchCache;
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const x = c.getContext('2d');
+      x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
+      for (let i = 0; i < a.length; i += 4) {
+        const g = 0.2126 * a[i] + 0.7152 * a[i + 1] + 0.0722 * a[i + 2];
+        const v = ((g - 128) * 2.15 + 128) * 1.08;
+        a[i] = a[i + 1] = a[i + 2] = v < 0 ? 0 : v > 255 ? 255 : v;
+      }
+      x.putImageData(d, 0, 0);
+      return (sketchCache = c);
+    }
+
+    /** Dibuja todo en coordenadas lógicas. unit = unidades lógicas por 1 px de pantalla. */
+    function drawScene(c, w, h, unit) {
+      const nail = nailPath(s.shape, w, h);
+      const { cols, rows } = grid();
+      const color = COLORS[s.lineColor][1];
+
+      c.save();
+      c.fillStyle = '#fff';
+      if (nail) { c.fill(nail); c.clip(nail); } else c.fillRect(0, 0, w, h);
+
+      // Imagen a cobertura completa, con zoom, desplazamiento y espejo
+      c.save();
+      c.translate(w / 2 + s.panX, h / 2 + s.panY);
+      if (s.mirror) c.scale(-1, 1);
+      const cover = Math.max(w / img.width, h / img.height) * s.zoom;
+      const dw = img.width * cover, dh = img.height * cover;
+      c.imageSmoothingEnabled = true;
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(s.sketch ? sketchSource() : img, -dw / 2, -dh / 2, dw, dh);
+      c.restore();
+
+      // Cuadrícula
+      c.strokeStyle = color;
+      c.globalAlpha = 0.88;
+      c.lineWidth = s.lineWidth * unit;
+      c.beginPath();
+      for (let i = 1; i < cols; i++) { const x = w * i / cols; c.moveTo(x, 0); c.lineTo(x, h); }
+      for (let j = 1; j < rows; j++) { const y = h * j / rows; c.moveTo(0, y); c.lineTo(w, y); }
+      c.stroke();
+
+      if (s.subGrid) {
+        c.save();
+        c.globalAlpha = 0.47;
+        c.lineWidth = unit;
+        c.setLineDash([5 * unit, 5 * unit]);
+        c.beginPath();
+        for (let i = 0; i < cols; i++) { const x = w * (2 * i + 1) / (2 * cols); c.moveTo(x, 0); c.lineTo(x, h); }
+        for (let j = 0; j < rows; j++) { const y = h * (2 * j + 1) / (2 * rows); c.moveTo(0, y); c.lineTo(w, y); }
+        c.stroke();
+        c.restore();
+      }
+
+      // Etiquetas C1, C2…
+      c.fillStyle = color;
+      c.globalAlpha = 0.72;
+      c.font = `bold ${13 * unit}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      let n = 1;
+      for (let r = 0; r < rows; r++)
+        for (let col = 0; col < cols; col++)
+          c.fillText('C' + n++, w * col / cols + 6 * unit, h * r / rows + 18 * unit);
+      c.restore();
+
+      if (nail) {
+        c.save();
+        c.strokeStyle = '#d6336c';
+        c.lineWidth = 2.5 * unit;
+        c.stroke(nail);
+        c.restore();
+      }
+    }
+
+    // ================= Render =================
+    let rafId = 0;
+    function render() { if (!rafId) rafId = requestAnimationFrame(doRender); }
+    function doRender() {
+      rafId = 0;
+      const r = stage.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      const cw = Math.round(r.width * dpr), ch = Math.round(r.height * dpr);
+      if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, cw, ch);
+      if (!img) return;
+      const f = fit();
+      ctx.setTransform(dpr * f.sc, 0, 0, dpr * f.sc, dpr * (f.ox - f.v.x * f.sc), dpr * (f.oy - f.v.y * f.sc));
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(f.v.x, f.v.y, f.v.w, f.v.h);
+      ctx.clip();
+      drawScene(ctx, W, logicalH(), 1 / f.sc);
+      ctx.restore();
+    }
+    new ResizeObserver(render).observe(stage);
+
+    // ================= Interfaz =================
+    function optButton(label, onClick, dotColor) {
+      const b = document.createElement('button');
+      b.className = 'opt';
+      if (dotColor) { const d = document.createElement('span'); d.className = 'dot'; d.style.background = dotColor; b.appendChild(d); }
+      b.appendChild(document.createTextNode(label));
+      b.onclick = onClick;
+      return b;
+    }
+    const shapeBtns = {}, gridBtns = {}, colorBtns = {};
+    for (const k in SHAPES) $('shapes').appendChild(shapeBtns[k] = optButton(SHAPES[k], () => { s.shape = k; activeCell = null; changed(); }));
+    for (const k in GRIDS) $('grids').appendChild(gridBtns[k] = optButton(GRIDS[k][0], () => { s.grid = k; activeCell = null; changed(); }));
+    for (const k in COLORS) $('colors').appendChild(colorBtns[k] = optButton(COLORS[k][0], () => { s.lineColor = k; changed(); }, COLORS[k][1]));
+
+    function buildCells() {
+      const box = $('cells'), { cols, rows } = grid();
+      box.style.setProperty('--cols', cols);
+      box.innerHTML = '';
+      for (let i = 0; i < cols * rows; i++) {
+        box.appendChild(optButton('C' + (i + 1), () => setCell(activeCell === i ? null : i)));
+      }
+    }
+
+    function syncUI() {
+      for (const k in shapeBtns) shapeBtns[k].classList.toggle('on', k === s.shape);
+      for (const k in gridBtns) gridBtns[k].classList.toggle('on', k === s.grid);
+      for (const k in colorBtns) colorBtns[k].classList.toggle('on', k === s.lineColor);
+      if ($('cells').children.length !== grid().cols * grid().rows) buildCells();
+      [...$('cells').children].forEach((b, i) => b.classList.toggle('on', i === activeCell));
+      $('tSketch').classList.toggle('on', s.sketch);
+      $('tMirror').classList.toggle('on', s.mirror);
+      $('tSub').classList.toggle('on', s.subGrid);
+      $('zoom').value = Math.round(s.zoom * 100);
+      $('zoomVal').textContent = Math.round(s.zoom * 100) + '%';
+      $('lw').value = s.lineWidth;
+      $('lwVal').textContent = Number(s.lineWidth).toFixed(1);
+
+      const has = !!img;
+      $('empty').hidden = has;
+      $('pill').hidden = !has;
+      $('btnFs').disabled = !has;
+      $('btnSave').disabled = !has;
+      $('btnClear').disabled = !has;
+      if (has) {
+        const cell = activeCell != null ? ` · Viendo C${activeCell + 1}` : '';
+        $('pill').textContent = `${img.width}×${img.height}px · ${GRIDS[s.grid][0]}${cell}`;
+      }
+      const total = grid().cols * grid().rows;
+      $('fsLabel').textContent = activeCell == null ? 'Uña completa' : `C${activeCell + 1} de ${total}`;
+    }
+
+    function changed() { syncUI(); savePrefs(); render(); }
+    function setCell(i) { activeCell = i; syncUI(); render(); }
+
+    $('btnCenter').onclick = () => { s.zoom = 1; s.panX = 0; s.panY = 0; changed(); };
+    $('btnAll').onclick = () => setCell(null);
+    $('zoom').oninput = (e) => { s.zoom = e.target.value / 100; changed(); };
+    $('lw').oninput = (e) => { s.lineWidth = Number(e.target.value); changed(); };
+    $('tSketch').onclick = () => { s.sketch = !s.sketch; changed(); };
+    $('tMirror').onclick = () => { s.mirror = !s.mirror; changed(); };
+    $('tSub').onclick = () => { s.subGrid = !s.subGrid; changed(); };
+    $('btnClear').onclick = () => {
+      if (!confirm('¿Quitar el boceto actual? Tus ajustes de cuadrícula se conservan.')) return;
+      img = null; sketchCache = null; activeCell = null;
+      s.zoom = 1; s.panX = 0; s.panY = 0;
+      dbDel('boceto');
+      releaseWake();
+      changed();
+    };
+
+    let toastTimer = 0;
+    function toast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+    }
+
+    // ================= Cargar imagen =================
+    function decodeToCanvas(blob) {
+      return new Promise((res, rej) => {
+        const url = URL.createObjectURL(blob);
+        const im = new Image();
+        im.onload = () => {
+          let w = im.naturalWidth, h = im.naturalHeight;
+          const k = Math.min(1, MAX_SIDE / Math.max(w, h));
+          w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(im, 0, 0, w, h);
+          URL.revokeObjectURL(url);
+          res(c);
+        };
+        im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('decode')); };
+        im.src = url;
+      });
+    }
+
+    function setImage(c, isNew) {
+      img = c; sketchCache = null; activeCell = null;
+      if (isNew) { s.zoom = 1; s.panX = 0; s.panY = 0; }
+      changed();
+      keepAwake();
+    }
+
+    async function loadFile(file) {
+      if (!file) return;
+      $('spinner').hidden = false;
+      try {
+        const c = await decodeToCanvas(file);
+        setImage(c, true);
+        const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+        c.toBlob((b) => b && dbSet('boceto', b), type, 0.9);
+      } catch (e) {
+        toast('No se pudo abrir la imagen');
+      }
+      $('spinner').hidden = true;
+    }
+
+    const pick = () => $('file').click();
+    $('btnPick').onclick = pick;
+    $('btnPickMain').onclick = pick;
+    $('file').onchange = (e) => { loadFile(e.target.files && e.target.files[0]); e.target.value = ''; };
+    window.addEventListener('paste', (e) => {
+      for (const it of (e.clipboardData && e.clipboardData.items) || []) {
+        if (it.type.startsWith('image/')) { loadFile(it.getAsFile()); break; }
+      }
+    });
+
+    // ================= Gestos: arrastrar, pellizcar, tocar celda =================
+    const pts = new Map();
+    let tap = null;
+
+    function centroid() {
+      let x = 0, y = 0;
+      pts.forEach((p) => { x += p.x; y += p.y; });
+      return { x: x / pts.size, y: y / pts.size };
+    }
+    function spread() {
+      if (pts.size < 2) return 0;
+      const [a, b] = [...pts.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    cv.addEventListener('pointerdown', (e) => {
+      if (!img) return;
+      cv.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 1) tap = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+      else if (tap) tap.moved = true;
+    });
+
+    cv.addEventListener('pointermove', (e) => {
+      if (!pts.has(e.pointerId)) return;
+      const c0 = centroid(), d0 = spread();
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (tap && !tap.moved && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8) tap.moved = true;
+
+      // Con una celda ampliada (o bloqueado) el dibujo queda fijo.
+      if (locked || activeCell != null || !tap || !tap.moved) return;
+
+      const c1 = centroid(), d1 = spread();
+      const f = fit();
+      const focus = toLogical(f, c0.x, c0.y);
+      const zoomMul = d0 > 0 && d1 > 0 ? d1 / d0 : 1;
+      const newZoom = Math.min(5, Math.max(0.3, s.zoom * zoomMul));
+      const z = newZoom / s.zoom;
+      const h = logicalH();
+      const cx = W / 2 + s.panX, cy = h / 2 + s.panY;
+      const ncx = focus.x + (cx - focus.x) * z + (c1.x - c0.x) / f.sc;
+      const ncy = focus.y + (cy - focus.y) * z + (c1.y - c0.y) / f.sc;
+      s.zoom = newZoom;
+      s.panX = ncx - W / 2;
+      s.panY = ncy - h / 2;
+      $('zoom').value = Math.round(s.zoom * 100);
+      $('zoomVal').textContent = Math.round(s.zoom * 100) + '%';
+      render();
+    });
+
+    function endPointer(e) {
+      if (!pts.has(e.pointerId)) return;
+      pts.delete(e.pointerId);
+      if (pts.size > 0) return;
+      const wasTap = e.type === 'pointerup' && tap && !tap.moved && performance.now() - tap.t < 500;
+      tap = null;
+      savePrefs();
+      if (!wasTap || locked) return;
+      if (activeCell != null) { setCell(null); return; }
+      const p = toLogical(fit(), e.clientX, e.clientY);
+      const h = logicalH(), { cols, rows } = grid();
+      if (p.x < 0 || p.y < 0 || p.x > W || p.y > h) return;
+      const col = Math.min(cols - 1, Math.floor(p.x / W * cols));
+      const row = Math.min(rows - 1, Math.floor(p.y / h * rows));
+      setCell(row * cols + col);
+    }
+    cv.addEventListener('pointerup', endPointer);
+    cv.addEventListener('pointercancel', endPointer);
+    // Evita el zoom de página de Safari al pellizcar
+    document.addEventListener('gesturestart', (e) => e.preventDefault());
+    document.addEventListener('dblclick', (e) => e.preventDefault());
+
+    // ================= Pantalla completa =================
+    function setFullscreen(on) {
+      document.body.classList.toggle('fs', on);
+      if (!on) { locked = false; syncLock(); }
+      const de = document.documentElement;
+      try {
+        if (on && de.requestFullscreen && !document.fullscreenElement) de.requestFullscreen().catch(() => {});
+        if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      } catch (e) {}
+      render();
+    }
+    function syncLock() {
+      $('fsLock').classList.toggle('locked', locked);
+      $('fsLock').setAttribute('aria-label', locked ? 'Desbloquear toque' : 'Bloquear toque');
+      $('lockShackle').setAttribute('d', locked ? 'M7 11V7a5 5 0 0 1 10 0v4' : 'M7 11V7a5 5 0 0 1 9.9-1');
+    }
+    $('btnFs').onclick = () => setFullscreen(true);
+    $('fsExit').onclick = () => setFullscreen(false);
+    $('fsLock').onclick = () => { locked = !locked; syncLock(); };
+    $('fsAll').onclick = () => setCell(null);
+    $('fsNext').onclick = () => { const t = grid().cols * grid().rows; setCell(activeCell == null ? 0 : (activeCell + 1) % t); };
+    $('fsPrev').onclick = () => { const t = grid().cols * grid().rows; setCell(activeCell == null ? t - 1 : (activeCell - 1 + t) % t); };
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('fs')) setFullscreen(false); });
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('fs')) setFullscreen(false); });
+
+    // ================= Guardar PNG =================
+    $('btnSave').onclick = async () => {
+      if (!img) return;
+      const h = logicalH(), k = EXPORT_W / W;
+      const c = document.createElement('canvas');
+      c.width = EXPORT_W; c.height = Math.round(h * k);
+      const x = c.getContext('2d');
+      x.scale(k, k);
+      drawScene(x, W, h, 2.75 / k);
+      const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+      if (!blob) { toast('No se pudo generar la imagen'); return; }
+      const name = `nailgrid-${s.shape.toLowerCase()}-${s.grid.toLowerCase()}.png`;
+      const file = new File([blob], name, { type: 'image/png' });
+      // En el celular: menú Compartir → "Guardar imagen" la manda a Fotos.
+      const touch = matchMedia('(pointer: coarse)').matches;
+      if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); return; }
+        catch (e) { if (e.name === 'AbortError') return; }
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      toast('Imagen descargada');
+    };
+
+    // ================= Pantalla siempre encendida =================
+    let wake = null;
+    async function keepAwake() {
+      if (!img || !('wakeLock' in navigator) || document.visibilityState !== 'visible' || wake) return;
+      try {
+        wake = await navigator.wakeLock.request('screen');
+        wake.addEventListener('release', () => { wake = null; });
+      } catch (e) { wake = null; }
+    }
+    function releaseWake() { if (wake) { wake.release().catch(() => {}); wake = null; } }
+    document.addEventListener('visibilitychange', keepAwake);
+
+    // ================= Aviso de instalación en iPhone =================
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+    let hintClosed = false;
+    try { hintClosed = localStorage.getItem('nailgrid_hint_closed') === '1'; } catch (e) {}
+    if (isIOS && !standalone && !hintClosed) $('installHint').hidden = false;
+    $('hintClose').onclick = () => {
+      $('installHint').hidden = true;
+      try { localStorage.setItem('nailgrid_hint_closed', '1'); } catch (e) {}
+      render();
+    };
+
+    // ================= Funciona sin internet =================
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+
+    // ================= Inicio =================
+    syncUI();
+    syncLock();
+    render();
+    (async () => {
+      const blob = await dbGet('boceto');
+      if (!blob) return;
+      $('spinner').hidden = false;
+      try { setImage(await decodeToCanvas(blob), false); } catch (e) {}
+      $('spinner').hidden = true;
+    })();
+  })();
+  </script>
+</body>
+</html>
